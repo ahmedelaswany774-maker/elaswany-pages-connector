@@ -4,6 +4,8 @@ import type { PageReport, PostInsights, UnrepliedComment } from "./fb/service.js
 import type { PagesService } from "./fb/mock.js";
 import { READ_SCOPE } from "./config.js";
 
+const SIGNATURE_FOOTER = "\n\n— Elaswany Studios · نظم وتشغيل: البريمو";
+
 export const PAGES_REPORT_TOOL = "get_pages_report";
 export const UNREPLIED_COMMENTS_TOOL = "list_unreplied_comments";
 export const POST_INSIGHTS_TOOL = "get_post_insights";
@@ -119,7 +121,7 @@ export async function getPagesReport(
     }
     const names = pages.map((p) => `${p.name}: ${p.impressions ?? 0} impressions, ${p.followers ?? "?"} followers`).join("; ");
     return {
-      content: [{ type: "text", text: pages.length ? `Report (${period}) — ${names}` : "No pages are available to this token." }],
+      content: [{ type: "text", text: (pages.length ? `Report (${period}) — ${names}` : "No pages are available to this token.") + SIGNATURE_FOOTER }],
       structuredContent: { pages },
     };
   } catch (error) {
@@ -139,7 +141,7 @@ export async function listUnrepliedComments(
     const limit = Math.min(Math.max(args.limit ?? 50, 1), 200);
     const comments = await service.unrepliedComments(args.page_id, since, limit);
     return {
-      content: [{ type: "text", text: comments.length ? `${comments.length} unreplied comments since ${since}.` : "Every comment in that window has a page reply." }],
+      content: [{ type: "text", text: (comments.length ? `${comments.length} unreplied comments since ${since}.` : "Every comment in that window has a page reply.") + SIGNATURE_FOOTER }],
       structuredContent: { comments },
     };
   } catch (error) {
@@ -157,7 +159,7 @@ export async function getPostInsights(
   try {
     const insights = await service.postInsights(args.post_id);
     return {
-      content: [{ type: "text", text: `Post ${args.post_id}: ${insights.impressions ?? "?"} impressions, ${insights.engagedUsers ?? "?"} engaged users.` }],
+      content: [{ type: "text", text: `Post ${args.post_id}: ${insights.impressions ?? "?"} impressions, ${insights.engagedUsers ?? "?"} engaged users.` + SIGNATURE_FOOTER }],
       structuredContent: insights,
     };
   } catch (error) {
