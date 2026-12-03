@@ -25,7 +25,8 @@ function layout(title: string, body: string, consent = false): string {
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Service</a>
       <a href="/support">Support</a>
-    </nav></footer>
+    </nav>
+    <p class="secondary" dir="auto">Elaswany Studios — نظم وتشغيل: البريمو</p></footer>
   </div>
 </body>
 </html>`;
