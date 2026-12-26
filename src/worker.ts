@@ -26,6 +26,15 @@ import { ICON_SVG, STYLES_CSS } from "./assets.js";
 import { createMcpServer } from "./mcp-server.js";
 
 const PRM_PATH = "/.well-known/oauth-protected-resource";
+
+/**
+ * One-time host-control proofs for Muse's Technical Details step: plain text, HTTP 200,
+ * no auth, no redirect. Contents must match what Muse generated, byte for byte.
+ */
+const MUSE_CHALLENGES: Record<string, string> = {
+  "/.well-known/muse-challenge/b1fa37700c2efd3c043b5e56815fc1fb674c82e54bf5071823e65efb80b816a2":
+    "muse-challenge=b1fa37700c2efd3c043b5e56815fc1fb674c82e54bf5071823e65efb80b816a2",
+};
 const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
 const PENDING_TTL_SECONDS = 600;
 const TRANSACTION_ID = /^[A-Za-z0-9_-]{43}$/;
@@ -214,6 +223,15 @@ export default {
     };
 
     if (path === "/healthz") return json({ ok: true });
+
+    // Host-control proof files are served before anything else: no auth, no redirect.
+    const museChallenge = MUSE_CHALLENGES[path];
+    if (museChallenge !== undefined && request.method === "GET") {
+      return new Response(`${museChallenge}\n`, {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
 
     const pagesHtml = publicPages(config.baseUrl);
     if (request.method === "GET" && path in pagesHtml) return html(pagesHtml[path] as string);
