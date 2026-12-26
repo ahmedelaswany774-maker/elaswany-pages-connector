@@ -1,0 +1,18 @@
+# Elaswany Pages connector — Netlify deployment.
+#
+# netlify/functions/connector.mjs is a self-contained bundle of the connector app
+# (sources in src/, built with esbuild), so there is no build step here.
+[build]
+  command = ""
+  publish = "netlify/site"
+
+[functions]
+  directory = "netlify/functions"
+
+# Everything, including /, /privacy, /terms, /healthz, /.well-known/*, /authorize,
+# /token and /mcp, is answered by the connector function.
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/connector"
+  status = 200
+  force = true
