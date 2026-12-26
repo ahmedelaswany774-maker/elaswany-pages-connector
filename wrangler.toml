@@ -1,0 +1,9 @@
+name = "elaswany-pages-connector"
+main = "dist/worker.js"
+compatibility_date = "2026-08-04"
+compatibility_flags = ["nodejs_compat"]
+
+# Public base URL is the worker's own workers.dev address; set after the first deploy.
+[vars]
+PUBLIC_BASE_URL = "https://elaswany-pages-connector.elaswany.workers.dev"
+CONNECTOR_REDIRECT_URIS = "https://agent.meta.ai/api/hatch/oauth/callback"
