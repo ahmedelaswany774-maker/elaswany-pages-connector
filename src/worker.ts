@@ -103,12 +103,28 @@ function secretsEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function tokenVerifier(config: ConnectorConfig, store: OAuthStore): OAuthTokenVerifier {
+/** The slice of the Workers KV API this file needs. */
+interface KVNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function tokenVerifier(config: ConnectorConfig, store: OAuthStore, kv?: KVNamespaceLike): OAuthTokenVerifier {
   return {
     async verifyAccessToken(token: string): Promise<AuthInfo> {
       const record = store.getToken(token);
       if (!record) throw new OAuthError(OAuthErrorCode.InvalidToken, "Unknown or revoked token.");
       if (record.expiresAt <= config.now()) throw new OAuthError(OAuthErrorCode.InvalidToken, "Token expired.");
+      // Revocations are durable: the list lives in KV, so a revoked token stays revoked
+      // when the instance that revoked it is gone.
+      if (kv && (await kv.get(`revoked:${await sha256Hex(token)}`))) {
+        throw new OAuthError(OAuthErrorCode.InvalidToken, "Token revoked.");
+      }
       return {
         token,
         clientId: record.clientId,
@@ -199,6 +215,7 @@ async function unseal(secret: string, token: string): Promise<Sealed | undefined
 export default {
   async fetch(request: Request, env: Record<string, string | undefined>): Promise<Response> {
     const { config, store, pages } = getState(env);
+    const kv = (env as Record<string, unknown>)["REVOCATIONS"] as KVNamespaceLike | undefined;
 
     const url = new URL(request.url);
     const path = url.pathname;
@@ -373,6 +390,17 @@ export default {
       if (!sealedCode || sealedCode.c !== client.clientId) return oauthError(400, "invalid_grant", "Unknown authorization code.");
       if (sealedCode.e <= config.now()) return oauthError(400, "invalid_grant", "Authorization code expired.");
 
+      // A code exchanged twice means the code leaked: revoke the token it already produced and
+      // keep that revocation durable in KV, so it outlives this instance.
+      const codeHash = await sha256Hex(body["code"] as string);
+      if (kv) {
+        const issuedTokenHash = await kv.get(`code:${codeHash}`);
+        if (issuedTokenHash) {
+          await kv.put(`revoked:${issuedTokenHash}`, "1", { expirationTtl: config.tokenTtlSeconds });
+          return oauthError(400, "invalid_grant", "Authorization code already used.");
+        }
+      }
+
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body["code_verifier"] ?? ""));
       const challenge = b64u(new Uint8Array(digest));
       if (body["redirect_uri"] !== sealedCode.r) return oauthError(400, "invalid_grant", "redirect_uri mismatch.");
@@ -398,6 +426,8 @@ export default {
         },
         config.tokenTtlSeconds,
       );
+      // Remember which token this code produced, for the replay check above.
+      if (kv) await kv.put(`code:${codeHash}`, await sha256Hex(token), { expirationTtl: config.tokenTtlSeconds });
       return json(
         { access_token: token, token_type: "Bearer", expires_in: expiresIn, scope: sealedCode.s },
         200,
@@ -407,7 +437,7 @@ export default {
 
     if (path === "/mcp") {
       const authOptions = {
-        verifier: tokenVerifier(config, store),
+        verifier: tokenVerifier(config, store, kv),
         requiredScopes: [READ_SCOPE],
         resourceMetadataUrl: `${config.baseUrl}${PRM_PATH}`,
         expectedResource: new URL(resource),

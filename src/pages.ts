@@ -102,8 +102,10 @@ export function publicPages(baseUrl: string): Record<string, string> {
       </section>
       <section>
         <h2>Use, storage and deletion</h2>
-        <p>Data is used only to fulfill the request it was fetched for. Comment and post content is not stored after the response is sent, is never sold, and is never used for advertising, profiling, or model training. OAuth transactions, codes and tokens live in server memory only: consent requests expire after 10 minutes, authorization codes after 2 minutes, and access tokens after 1 hour. Server logs record tool calls without access tokens or comment content.</p>
-        <p>When access is revoked or the connector is removed, in-memory records are cleared on restart. To request deletion sooner, contact <a href="mailto:support@elaswanystudios.dpdns.org">support@elaswanystudios.dpdns.org</a>.</p>
+        <p>Data is used only to fulfill the request it was fetched for. Comment and post content is not stored after the response is sent, is never sold, and is never used for advertising, profiling, or model training.</p>
+        <p>Access tokens are not kept in a database of issued tokens. Each token is a signed value that carries, inside itself, which client it was issued to, the scope, the resource and its expiry; the connector verifies the signature with a key held only on the server and accepts the token until it expires, one hour after it was issued. Consent requests and authorization codes are likewise signed values passed through the browser: they are not stored server-side, and they expire after ten minutes and two minutes respectively.</p>
+        <p>The one record the connector keeps is a revocation list. When a token is revoked — for example because its authorization code was presented twice — a fingerprint of that token is written to a key-value store and kept until the token would have expired anyway, so a revoked token stays revoked even after the service restarts. No token, comment or post content is written there.</p>
+        <p>Server logs record tool calls without access tokens or comment content. To have a token revoked, contact <a href="mailto:support@elaswanystudios.dpdns.org">support@elaswanystudios.dpdns.org</a>.</p>
       </section>
       <section>
         <h2>Third parties</h2>
