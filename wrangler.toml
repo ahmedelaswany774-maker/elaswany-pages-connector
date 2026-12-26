@@ -7,3 +7,5 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 PUBLIC_BASE_URL = "https://elaswany-pages-connector.elaswany.workers.dev"
 CONNECTOR_REDIRECT_URIS = "https://agent.meta.ai/api/hatch/oauth/callback"
+# Not a secret; the matching client secret is stored as an encrypted Worker secret.
+CONNECTOR_CLIENT_ID = "elaswany-pages"
